@@ -1,0 +1,47 @@
+services:
+  motis-init:
+    image: ghcr.io/motis-project/motis:latest
+    user: "0:0"
+    entrypoint: ["/bin/sh", "/config/init.sh"]
+    environment:
+      FORCE_REIMPORT: "${FORCE_REIMPORT:-0}"
+      FORCE_REDOWNLOAD: "${FORCE_REDOWNLOAD:-0}"
+    volumes:
+      - motis_data:/data
+      - ./motis/config.yml:/config/config.yml:ro
+      - ./motis/init.sh:/config/init.sh:ro
+
+  motis:
+    image: ghcr.io/motis-project/motis:latest
+    depends_on:
+      motis-init:
+        condition: service_completed_successfully
+    command: ["/motis", "server", "-d", "/data/data"]
+    ports:
+      - "8080:8080"
+    volumes:
+      - motis_data:/data
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+    depends_on:
+      - motis
+    environment:
+      MOTIS_URL: "http://motis:8080"
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
+    restart: unless-stopped
+
+volumes:
+  motis_data:

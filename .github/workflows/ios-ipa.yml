@@ -1,0 +1,84 @@
+name: Build iOS Sideload IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build standalone web bundle
+        env:
+          VITE_STANDALONE_PHONE: "true"
+        run: npm run build
+
+      - name: Generate iOS project & configure GPS permission
+        run: |
+          npx cap add ios
+          /usr/libexec/PlistBuddy -c "Add :NSLocationWhenInUseUsageDescription string 'Used to set your current starting location on the map.'" ios/App/App/Info.plist || \
+            /usr/libexec/PlistBuddy -c "Set :NSLocationWhenInUseUsageDescription 'Used to set your current starting location on the map.'" ios/App/App/Info.plist
+          npx cap sync ios
+
+      - name: Build unsigned iOS app & package IPA
+        run: |
+          cd ios/App
+          if [ -f Podfile ]; then
+            pod install --repo-update
+            xcodebuild -workspace App.xcworkspace \
+              -scheme App \
+              -configuration Release \
+              -sdk iphoneos \
+              -derivedDataPath build \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" \
+              build
+          else
+            xcodebuild -project App.xcodeproj \
+              -scheme App \
+              -configuration Release \
+              -sdk iphoneos \
+              -derivedDataPath build \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" \
+              build
+          fi
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/App.app
+          zip -qr ../../where-to-meet.ipa Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: where-to-meet-ios-ipa
+          path: frontend/where-to-meet.ipa
+
+      - name: Publish IPA to latest release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Latest Builds
+          prerelease: true
+          make_latest: true
+          files: frontend/where-to-meet.ipa

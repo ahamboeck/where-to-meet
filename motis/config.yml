@@ -1,0 +1,31 @@
+server:
+  host: 0.0.0.0
+  port: 8080
+osm: /data/input/austria-latest.osm.pbf
+street_routing: true
+osr_footpath: true
+geocoding: true
+reverse_geocoding: true
+timetable:
+  first_day: TODAY
+  num_days: 60
+  with_shapes: true
+  adjust_footpaths: true
+  link_stop_distance: 100
+  max_footpath_length: 15
+  default_transfer_time: 2
+  datasets:
+    wl:
+      path: /data/input/wiener-linien
+    oebb:
+      path: /data/input/oebb
+limits:
+  onetomany_max_many: 512
+  onetoall_max_travel_minutes: 120
+  street_routing_max_direct_seconds: 14400
+  street_routing_max_prepost_transit_seconds: 3600
+  max_max_matching_distance: 500
+  stops_max_results: 4096
+  geocode_max_suggestions: 50
+logging:
+  log_level: info

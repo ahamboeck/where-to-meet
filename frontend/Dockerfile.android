@@ -1,0 +1,33 @@
+FROM ghcr.io/cirruslabs/android-sdk:35
+
+ARG VITE_STANDALONE_PHONE=true
+ENV VITE_STANDALONE_PHONE=${VITE_STANDALONE_PHONE}
+ARG VITE_DEFAULT_API_URL=
+ENV VITE_DEFAULT_API_URL=${VITE_DEFAULT_API_URL}
+
+# Install Node.js 22 LTS
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates gnupg && \
+    curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && \
+    apt-get install -y --no-install-recommends nodejs && \
+    rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY package.json ./
+RUN npm install
+
+COPY . .
+
+# Build the React/Vite bundle with default PC backend URL baked in (still editable inside the app)
+RUN npm run build
+
+# Generate Android project via Capacitor, allow cleartext HTTP & GPS permissions, and build debug APK
+RUN npx cap add android && \
+    sed -i 's/<application/<application android:usesCleartextTraffic="true"/' android/app/src/main/AndroidManifest.xml && \
+    sed -i 's|</manifest>|    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n</manifest>|' android/app/src/main/AndroidManifest.xml && \
+    npx cap sync android && \
+    cd android && \
+    ./gradlew assembleDebug --no-daemon
+
+RUN mkdir -p /out && \
+    cp /app/android/app/build/outputs/apk/debug/app-debug.apk /out/where-to-meet.apk

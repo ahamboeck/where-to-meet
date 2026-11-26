@@ -1,0 +1,11 @@
+dist-apk/
+frontend/android/
+frontend/ios/
+frontend/dist/
+frontend/node_modules/
+backend/__pycache__/
+backend/**/__pycache__/
+backend/.pytest_cache/
+backend/.venv/
+*.py[cod]
+.DS_Store
